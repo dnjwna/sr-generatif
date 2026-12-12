@@ -1,0 +1,34 @@
+# E3 - Real-ESRNet (L1 only), trained on degradation A
+name: e3_realesrnet_A
+seed: 2026
+data_dir: data            # output of scripts/prepare_data.py
+out_dir: runs
+weights_dir: weights      # official checkpoints are downloaded here
+degradation: A           # A = bicubic, B = blur + noise + JPEG (on the fly)
+init_g: RealESRNet_x4plus
+train:
+  batch_size: 8           # lower to 4 if a single T4 runs out of memory
+  patch_size: 256         # full UC Merced image; LR input is 64x64
+  num_workers: 2
+  total_iters: 10000      # SAME value for the paired run; set after --benchmark
+  lr_g: 1.0e-4
+  lr_d: 1.0e-4
+  betas: [0.9, 0.99]
+  milestones: [0.5, 0.75] # fractions of total_iters; lr is halved at each
+  gamma: 0.5
+  ema_decay: 0.999
+  amp: true               # fp16 for the generator on GPU; discriminator stays fp32
+  multi_gpu: true         # DataParallel on Kaggle 2x T4
+  print_every: 100
+  save_every: 500
+loss:
+  pixel_weight: 1.0
+  perceptual_weight: 0.0
+  gan_weight: 0.0
+  vgg_pretrained: true
+val:
+  every: 1000
+  batch_size: 8
+  select_metric: psnr       # checkpoint selection on the validation split
+  compute_lpips: true
+  lpips_pretrained: true
