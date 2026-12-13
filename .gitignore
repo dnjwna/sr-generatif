@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+/data/
+/runs/
+/results/
+/weights/
+/export/
+app/models/
+.streamlit/secrets.toml
+*.tmp
