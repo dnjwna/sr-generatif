@@ -8,6 +8,8 @@ Final project Deep Learning TA 2026/2027. Proyek ini menguji apakah detail yang 
 | RQ2 | Tekstur GAN menaikkan atau menurunkan akurasi classifier beku? | akurasi, F1, uji McNemar E2 vs E1 dan vs bicubic |
 | RQ3 | Ketahanan terhadap degradasi realistis | E1 vs E3 dan E2 vs E4 pada test B |
 
+**Demo live:** [sr-generatif.streamlit.app](https://sr-generatif.streamlit.app) · **Bobot:** [huggingface.co/dnjwna/sr-generatif-ucmerced](https://huggingface.co/dnjwna/sr-generatif-ucmerced)
+
 ## Struktur
 
 ```
@@ -42,6 +44,30 @@ Setiap model diuji pada test A dan test B. Dengan flag `--official`, bobot resmi
 - Loss: L1 1,0, perseptual VGG19 1,0 (conv1_2…conv5_4: 0,1/0,1/1/1/1), GAN vanilla 0,1.
 - EMA 0,999, AMP untuk generator.
 - Checkpoint terbaik dipilih pakai PSNR val (Real-ESRNet) atau LPIPS val (Real-ESRGAN).
+
+## Hasil
+
+Test set 420 citra UC Merced, skala ×4, classifier ResNet-18 beku (dilatih hanya di HR). A = bicubic, B = blur + noise + JPEG. Satu seed per model (2026), 10.000 iterasi fine-tune.
+
+![Akurasi classifier per kondisi](docs/akurasi.png)
+
+| Kondisi | Akurasi A (%) | Akurasi B (%) | PSNR B (dB) | LPIPS B ↓ |
+| --- | --- | --- | --- | --- |
+| E0 Bicubic | 86,9 | 55,2 | 24,07 | 0,694 |
+| E1 Real-ESRNet, latih B | 94,5 | 80,7 | 25,66 | 0,477 |
+| E2 Real-ESRGAN, latih B | 94,5 | 87,4 | 23,99 | 0,328 |
+| E3 Real-ESRNet, latih A | 98,1 | 54,0 | 23,51 | 0,603 |
+| E4 Real-ESRGAN, latih A | 98,6 | 51,0 | 22,44 | 0,530 |
+| Real-ESRNet resmi (zero-shot) | 91,7 | 71,4 | 24,99 | 0,511 |
+| Real-ESRGAN resmi (zero-shot) | 96,2 | 81,7 | 23,65 | 0,381 |
+| HR asli (batas atas) | 99,0 | — | — | — |
+
+- **GAN vs regresi (generator sama):** di Test B, E2 +6,7 poin atas E1 (CI 95% 3,3–10,2; McNemar, p Holm = 0,0014). Di Test A tidak berbeda (p Holm = 1).
+- **PSNR bukan proksi kegunaan:** PSNR E2 di Test B 1,67 dB di bawah E1, tetapi akurasinya lebih tinggi.
+- **Degradasi latih harus cocok:** model latih-A (E3, E4) tidak lebih baik dari bicubic di Test B; latih-B menaikkan akurasi hingga 36,4 poin.
+- **Fine-tune vs bobot resmi:** di Test B, E2 +5,7 dan E1 +9,3 poin atas bobot resmi (keduanya p Holm < 0,01). Efek domain dan efek degradasi tidak terpisahkan.
+
+File lengkap ada di `docs/results/`: `summary.csv`, `pairwise.csv` (20 uji, Holm), `finetune_vs_official.csv` (4 uji lanjutan, Holm terpisah) dan `per_image.csv`.
 
 ## Menjalankan di Kaggle (disarankan)
 
@@ -91,7 +117,7 @@ streamlit run app/streamlit_app.py
 1. New app → repo ini → main file `app/streamlit_app.py`.
 2. Di Advanced settings pilih Python 3.12. Di Secrets isi:
    ```toml
-   HF_REPO_ID = "<username-hf>/sr-generatif-ucmerced"
+   HF_REPO_ID = "dnjwna/sr-generatif-ucmerced"
    # HF_TOKEN = "..."   # hanya jika repo HF private
    ```
 3. Input LR dipotong maksimal 128 px dan HR 256 px supaya inferensi CPU tetap beberapa detik.
@@ -103,6 +129,9 @@ streamlit run app/streamlit_app.py
 - Classifier dibekukan setelah dilatih di HR, jadi hasilnya mengukur SR sebagai pra-proses.
 - Citra UC Merced yang bukan 256×256 di-resize bicubic ke 256×256. Duplikat piksel-identik dibuang sebelum split. Keduanya tercatat di `data/splits.json`.
 - Test set 420 citra: selisih akurasi kecil wajib dibaca bersama p Holm dan CI, bukan hanya angka rata-rata.
+- Satu seed per model: CI dan McNemar hanya menangkap variasi sampel test, bukan variasi antar-run training.
+- Checkpoint E1/E3 dipilih dengan PSNR, E2/E4 dengan LPIPS. Ini sesuai tujuan loss, tetapi bisa sedikit membesarkan trade-off RQ1.
+- Di app demo, degradasi B memakai satu seed dari sidebar, jadi prediksi app untuk citra test bisa berbeda dari `per_image.csv`.
 
 ## Smoke test
 
